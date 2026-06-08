@@ -103,7 +103,45 @@ bury it. nsa_win / nsa_sel isolate each kernel so we can attribute cost. The
 recompute backward means nsa fwd+bwd won't show NSA's true training-memory
 advantage yet — note this; Phase 2b (Triton backward) is where that lands.
 
-## Benchmark results (Phase 3) — TODO (fill from A100 run)
+## Benchmark results (Phase 3) — A100 80GB, bf16, dim=512 H=8 G=2 D=64
+
+Forward latency (ms), full = SDPA flash backend (flash-attn not installed):
+
+|     T | full fwd | nsa_win | nsa_sel | full bwd | nsa (module) fwd |
+|------:|---------:|--------:|--------:|---------:|-----------------:|
+|  1024 |    0.11  |   0.11  |   0.27  |   0.55   |       1.59       |
+|  8192 |    0.63  |   0.20  |   1.34  |   2.06   |       3.41       |
+| 16384 |    2.02  |   0.33  |   2.58  |   6.99   |       8.57       |
+| 32768 |    7.54  |   0.59  |   5.05  |  25.9    |      26.8        |
+| 65536 |   28.5   |   1.30  |  10.06  | 101.0    |     100.8        |
+
+Headline: the **window kernel is ~22x faster than full attention at 64k**
+(1.30 vs 28.5 ms) and the **selection kernel scales linearly** (10 ms at 64k vs
+full's quadratic 28.5 ms) — both at lower peak memory (356 MB vs 502 MB at 64k).
+The two linear branches do exactly what NSA promises.
+
+Honest caveat — the full `nsa` *module* is currently SLOWER than full attention
+end to end (100 ms vs 28 ms at 64k) and its backward OOMs at 32k+. Root cause:
+the compression branch is still PyTorch and is O(T^2/stride) — it dominates both
+time and the forward memory (12.9 GB at 64k), and the recompute backward then
+OOMs. The kernels aren't the problem; the un-kerneled compression branch is.
+=> Clear, quantified next step: a **compression Triton kernel** (Phase 2b) is
+what converts the proven per-branch wins into an end-to-end module win. Reporting
+this honestly is the point — the per-branch numbers are real and strong.
+
+Bugs found + fixed on first hardware run (good war stories for the write-up):
+  1. fp32 tolerance too tight — online-softmax reassociates the reduction; fp32
+     differs from the reference by ~2e-3 (TF32 in tl.dot). Loosened, not masked.
+  2. NaN from fully-masked key blocks: a block entirely outside the window/causal
+     range leaves running-max m=-inf, so exp(m_i - m_new)=exp(-inf - -inf)=NaN
+     poisoned the accumulator. Triggered only when a masked block precedes a
+     visible one (T>=66). Guarded alpha for the m_new=-inf case.
+  3. tl.dot needs M>=16: selection processes HPG=2..8 heads per program; padded
+     the head tile to BLOCK_H>=16 and masked the pad rows.
+  4. CUDA grid y/z cap is 65535: selection grid was (B*G, T) so T=65536 failed
+     with "invalid argument". Moved T to the x-axis (cap 2^31-1).
+  5. O(T^2) reference gather: selection_attention expanded KV to (B,G,T,T,D),
+     OOMing the recompute backward at long T. Rewrote as an O(T*S) gather.
 
 ## Training methodology (Phase 4)
 

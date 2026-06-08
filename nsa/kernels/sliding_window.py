@@ -87,7 +87,9 @@ if _HAS_TRITON:
             qk = tl.where(valid, qk, -float("inf"))
 
             m_new = tl.maximum(m_i, tl.max(qk, 1))
-            alpha = tl.exp(m_i - m_new)
+            # a key block fully outside the window leaves m_new=-inf; guard the
+            # exp(m_i - m_new) = exp(-inf - -inf) = NaN that would poison acc/l_i
+            alpha = tl.where(m_new == -float("inf"), 1.0, tl.exp(m_i - m_new))
             p = tl.exp(qk - m_new[:, None])
             p = tl.where(valid, p, 0.0)
 

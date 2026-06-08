@@ -50,29 +50,35 @@ if _HAS_TRITON:
         T,
         H: tl.constexpr, G: tl.constexpr, N_SEL: tl.constexpr,
         SEL_BLOCK: tl.constexpr, HPG: tl.constexpr, D: tl.constexpr,
+        BLOCK_H: tl.constexpr,
     ):
-        bg = tl.program_id(0)               # flattened (batch, group)
-        t = tl.program_id(1)                # query position
+        # T is on the x-axis: CUDA caps grid y/z at 65535, and T can exceed that
+        t = tl.program_id(0)                # query position
+        bg = tl.program_id(1)               # flattened (batch, group)
         b = bg // G
         g = bg % G
         if t >= T:
             return
 
-        offs_h = tl.arange(0, HPG)          # query heads within the group
+        # heads are padded up to BLOCK_H (>=16) so tl.dot has a legal M dim;
+        # the padded rows are masked on load and never stored
+        offs_h = tl.arange(0, BLOCK_H)
+        h_mask = offs_h < HPG
         offs_d = tl.arange(0, D)
         offs_s = tl.arange(0, SEL_BLOCK)    # token offset inside a block
 
         # this group's first query head = g * HPG
         q_ptr = Q + b * stride_qb + (g * HPG) * stride_qh + t * stride_qt
-        q = tl.load(q_ptr + offs_h[:, None] * stride_qh + offs_d[None, :] * stride_qd)
+        q = tl.load(q_ptr + offs_h[:, None] * stride_qh + offs_d[None, :] * stride_qd,
+                    mask=h_mask[:, None], other=0.0)        # (BLOCK_H, D)
 
         k_ptr = K + b * stride_kb + g * stride_kh
         v_ptr = V + b * stride_vb + g * stride_vh
         idx_ptr = Idx + b * stride_ib + g * stride_ig + t * stride_it
 
-        m_i = tl.full([HPG], -float("inf"), tl.float32)
-        l_i = tl.zeros([HPG], tl.float32)
-        acc = tl.zeros([HPG, D], tl.float32)
+        m_i = tl.full([BLOCK_H], -float("inf"), tl.float32)
+        l_i = tl.zeros([BLOCK_H], tl.float32)
+        acc = tl.zeros([BLOCK_H, D], tl.float32)
 
         for n in range(N_SEL):
             blk = tl.load(idx_ptr + n * stride_in)          # selected block id
@@ -83,11 +89,13 @@ if _HAS_TRITON:
                 k_ptr + tok[:, None] * stride_kt + offs_d[None, :] * stride_kd,
                 mask=valid[:, None], other=0.0,
             )
-            qk = tl.dot(q, tl.trans(k)) * sm_scale          # (HPG, SEL_BLOCK)
+            qk = tl.dot(q, tl.trans(k)) * sm_scale          # (BLOCK_H, SEL_BLOCK)
             qk = tl.where(valid[None, :], qk, -float("inf"))
 
             m_new = tl.maximum(m_i, tl.max(qk, 1))
-            alpha = tl.exp(m_i - m_new)
+            # a selected block fully out of range/causal leaves m_new=-inf; guard
+            # the exp(-inf - -inf)=NaN that would otherwise poison acc/l_i
+            alpha = tl.where(m_new == -float("inf"), 1.0, tl.exp(m_i - m_new))
             p = tl.exp(qk - m_new[:, None])
             p = tl.where(valid[None, :], p, 0.0)
 
@@ -106,6 +114,7 @@ if _HAS_TRITON:
         tl.store(
             o_ptr + offs_h[:, None] * stride_oh + offs_d[None, :] * stride_od,
             acc.to(Out.dtype.element_ty),
+            mask=h_mask[:, None],
         )
 
 
@@ -117,13 +126,14 @@ def _selection_triton_forward(q, k, v, sel_idx, sel_block):
     HPG = H // G
     sel_idx = sel_idx.to(torch.int32).contiguous()
     out = torch.empty_like(q)
-    grid = (B * G, T)
+    block_h = max(16, triton.next_power_of_2(HPG))   # tl.dot needs M >= 16
+    grid = (T, B * G)                                 # T on x-axis (y/z cap 65535)
     _selection_fwd_kernel[grid](
         q, k, v, sel_idx, out,
         1.0 / math.sqrt(D),
         *q.stride(), *k.stride(), *v.stride(), *sel_idx.stride(), *out.stride(),
         T,
-        H=H, G=G, N_SEL=N, SEL_BLOCK=sel_block, HPG=HPG, D=D,
+        H=H, G=G, N_SEL=N, SEL_BLOCK=sel_block, HPG=HPG, D=D, BLOCK_H=block_h,
     )
     return out
 

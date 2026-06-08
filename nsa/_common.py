@@ -118,9 +118,13 @@ def selection_attention(q, k, v, sel_idx, n_kv_heads, sel_block):
     in_range = tok < T
     tok_safe = tok.clamp(max=T - 1)
 
-    gidx = tok_safe.unsqueeze(-1).expand(-1, -1, -1, -1, D)
-    k_sel = torch.gather(k.unsqueeze(2).expand(B, G, T, T, D), 3, gidx)
-    v_sel = torch.gather(v.unsqueeze(2).expand(B, G, T, T, D), 3, gidx)
+    # gather the selected tokens' KV. Index along the token axis per (B,G)
+    # WITHOUT the (B,G,T,T,D) expand — that O(T^2) tensor OOMs at long context;
+    # this stays O(T * S * D).
+    S = tok_safe.shape[-1]
+    ix = tok_safe.reshape(B * G, T * S, 1).expand(-1, -1, D)
+    k_sel = torch.gather(k.reshape(B * G, T, D), 1, ix).reshape(B, G, T, S, D)
+    v_sel = torch.gather(v.reshape(B * G, T, D), 1, ix).reshape(B, G, T, S, D)
 
     qg = q.view(B, G, H // G, T, D)
     scores = torch.einsum("bghtd,bgtsd->bghts", qg, k_sel) / math.sqrt(D)
