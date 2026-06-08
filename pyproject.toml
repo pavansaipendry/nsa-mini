@@ -1,0 +1,28 @@
+[project]
+name = "nsa-mini"
+version = "0.1.0"
+description = "Native Sparse Attention (DeepSeek, arXiv:2502.11089) — PyTorch reference + Triton kernels, benchmarked against FlashAttention-2"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "torch>=2.4",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+bench = ["matplotlib>=3.8", "pandas>=2.0"]
+# Triton ships with the CUDA torch wheels on Linux; pin here for clarity on RunPod.
+kernels = ["triton>=3.0"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["nsa", "nsa.kernels"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "gpu: tests that require a CUDA device (deselect with '-m \"not gpu\"')",
+]
