@@ -5,6 +5,7 @@ __pycache__/
 .pytest_cache/
 out/
 data/
+bench/results/
 *.png
 !figures/*.png
 .DS_Store

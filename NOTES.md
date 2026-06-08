@@ -85,6 +85,24 @@ NSAReferenceAttention bitwise (fwd + grads) via the fallback path; GPU tests
 (`-m gpu`) prove Triton fwd == reference across T (incl. 65, 200 — ragged),
 fp32 + bf16. GPU run pending RunPod.
 
-## Benchmark methodology (Phase 3) — TODO
+## Benchmark methodology (Phase 3)
+
+Harness: bench/benchmark.py sweeps seq len, records forward (and fwd+bwd)
+latency + peak memory for {full, nsa, nsa_win, nsa_sel}. CUDA-event timing,
+warmup discarded, median of N iters, synchronize around the timed region,
+peak memory via reset_peak_memory_stats + max_memory_allocated. Baseline `full`
+uses flash_attn_func when installed (fp16/bf16), else SDPA flash backend. OOM at
+long T for the dense baseline is caught and recorded (that's a result, not a
+crash). bench/plot.py emits latency (log-log), speedup-vs-full (with crossover
+annotated), and memory plots from the CSV.
+
+What to expect / report honestly: NSA is slower than FA2 below a crossover seq
+len (fixed sparse-branch overhead dominates when T is short); the win shows up
+at long context where full attention is O(T²). Report the A100 crossover, don't
+bury it. nsa_win / nsa_sel isolate each kernel so we can attribute cost. The
+recompute backward means nsa fwd+bwd won't show NSA's true training-memory
+advantage yet — note this; Phase 2b (Triton backward) is where that lands.
+
+## Benchmark results (Phase 3) — TODO (fill from A100 run)
 
 ## Training results (Phase 4) — TODO

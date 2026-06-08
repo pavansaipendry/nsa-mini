@@ -7,7 +7,7 @@ Implementation of **Native Sparse Attention** (DeepSeek, [arXiv:2502.11089](http
 - [x] Phase 0 — repo + paper notes ([NOTES.md](NOTES.md))
 - [x] Phase 1 — pure-PyTorch reference (`nsa/reference.py`) + correctness tests
 - [x] Phase 2 — Triton kernels (`nsa/kernels/`): sliding window + selection (forward), recompute backward; CPU parity proven, GPU validation pending RunPod
-- [ ] Phase 3 — microbenchmarks vs FlashAttention-2 (latency/memory vs seq len, crossover analysis)
+- [x] Phase 3 — benchmark harness (`bench/`): latency + peak-memory sweep vs FlashAttention-2/SDPA, plots with crossover annotation; plumbing CPU-tested, real numbers pending RunPod
 - [ ] Phase 4 — training validation on enwik8 (vs full attention + gated attention baselines)
 - [ ] Phase 5 — packaging + write-up
 
@@ -42,3 +42,17 @@ python scripts/gpu_smoke.py          # quick correctness + latency sanity check
 > reference on CPU, so `NSAttention` trains and tests anywhere. The CPU parity
 > tests prove the module matches `NSAReferenceAttention` bitwise for forward and
 > gradients; the GPU tests prove the Triton inner loops match the reference.
+
+## Benchmarks (Phase 3)
+
+```bash
+# on RunPod A100, after pip install -e ".[dev,kernels,bench]"
+python -m bench.benchmark --seq-lens 1024 2048 4096 8192 16384 32768 65536 \
+    --dtype bf16 --backward --out bench/results/a100.csv
+python -m bench.plot --csv bench/results/a100.csv --out figures/
+```
+
+Compares the full NSA module and each kernel branch against dense causal
+attention (FlashAttention-2 if `flash-attn` is installed, else the SDPA flash
+backend). NSA is *expected to lose below a crossover sequence length* and win
+above it — `bench/plot.py` annotates that crossover rather than hiding it.
