@@ -8,7 +8,7 @@ Implementation of **Native Sparse Attention** (DeepSeek, [arXiv:2502.11089](http
 - [x] Phase 1 — pure-PyTorch reference (`nsa/reference.py`) + correctness tests
 - [x] Phase 2 — Triton kernels (`nsa/kernels/`): sliding window + selection (forward), recompute backward; CPU parity proven, GPU validation pending RunPod
 - [x] Phase 3 — benchmark harness (`bench/`): latency + peak-memory sweep vs FlashAttention-2/SDPA, plots with crossover annotation; plumbing CPU-tested, real numbers pending RunPod
-- [ ] Phase 4 — training validation on enwik8 (vs full attention + gated attention baselines)
+- [x] Phase 4 — training harness (`train/`): matched 3-way {full, gated, nsa} on enwik8 with bpc/throughput/memory + comparison table; pipeline CPU-tested on synthetic data, real runs pending RunPod
 - [ ] Phase 5 — packaging + write-up
 
 ## What NSA is (one paragraph)
@@ -56,3 +56,24 @@ Compares the full NSA module and each kernel branch against dense causal
 attention (FlashAttention-2 if `flash-attn` is installed, else the SDPA flash
 backend). NSA is *expected to lose below a crossover sequence length* and win
 above it — `bench/plot.py` annotates that crossover rather than hiding it.
+
+## Training validation (Phase 4)
+
+Same GPT, same seed, same hyperparameters — only the attention block swaps —
+so any bits-per-char gap is attributable to attention.
+
+```bash
+# matched 3-way comparison at the standard context length (RunPod A100)
+python -m train.train --attn full  --dataset enwik8 --out_dir train/out/full
+python -m train.train --attn gated --dataset enwik8 --out_dir train/out/gated
+python -m train.train --attn nsa   --dataset enwik8 --out_dir train/out/nsa
+python -m train.compare --runs train/out/full train/out/gated train/out/nsa --out figures/
+
+# long-context throughput run (NSA's home turf)
+python -m train.train --attn nsa  --dataset enwik8 --block_size 8192
+python -m train.train --attn full --dataset enwik8 --block_size 8192
+```
+
+At this scale expect NSA bpc ≈ full attention, with its throughput/memory edge
+showing at long `--block_size`. The `synthetic` dataset runs offline for a quick
+pipeline check (`--dataset synthetic`).

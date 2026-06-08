@@ -6,6 +6,8 @@ __pycache__/
 out/
 data/
 bench/results/
+train/out/
+train/data/
 *.png
 !figures/*.png
 .DS_Store

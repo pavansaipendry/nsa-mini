@@ -105,4 +105,25 @@ advantage yet — note this; Phase 2b (Triton backward) is where that lands.
 
 ## Benchmark results (Phase 3) — TODO (fill from A100 run)
 
-## Training results (Phase 4) — TODO
+## Training methodology (Phase 4)
+
+train/ harness: one GPT (learned token+pos embeddings, pre-LN, weight-tied head)
+with a pluggable attention block — {full, gated, nsa}. Only attention swaps, so
+bpc differences are the mechanism, not the net. Same seed + hyperparameters
+across variants. enwik8 byte-level, report bits-per-char = CE/ln2. Logs val bpc,
+tokens/s, peak memory; AdamW, grad clip, bf16 autocast, early stopping.
+train/compare.py prints the table (params/bpc/tput/mem/gap-vs-full) + loss plot.
+
+Two runs:
+  1. matched context (block_size 512): expect nsa bpc ≈ full ± noise, gated a
+     hair better than full (the sibling project's result). The point is parity,
+     not a win — quality wins need the paper's 27B scale.
+  2. long context (block_size 8192): where nsa's throughput/memory edge appears
+     vs full. Caveat: the recompute backward (Phase 2a) inflates nsa's training
+     memory, so the *training-memory* win is understated until Phase 2b; the
+     forward/inference numbers (Phase 3) are the clean story for now.
+
+nsa has slightly more params (compression linears + gates) — report counts so
+the comparison is honest rather than pretending they're identical.
+
+## Training results (Phase 4) — TODO (fill from A100 run)
