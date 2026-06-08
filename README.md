@@ -2,6 +2,10 @@
 
 Implementation of **Native Sparse Attention** (DeepSeek, [arXiv:2502.11089](https://arxiv.org/abs/2502.11089), ACL 2025 best paper) — a pure-PyTorch reference, Triton kernels, and honest benchmarks against FlashAttention-2.
 
+📝 **[Read the write-up →](WRITEUP.md)** — the story, the kernels, the five bugs, and the results.
+
+**Validated on an A100:** window kernel **22× faster than full attention at 64k**, selection scales linearly, and an NSA model reaches **quality parity on enwik8** (2.164 vs 2.163 bpc).
+
 ## Status
 
 - [x] Phase 0 — repo + paper notes ([NOTES.md](NOTES.md))
@@ -9,7 +13,7 @@ Implementation of **Native Sparse Attention** (DeepSeek, [arXiv:2502.11089](http
 - [x] Phase 2 — Triton kernels (`nsa/kernels/`): sliding window + selection (forward), recompute backward; CPU parity proven, GPU validation pending RunPod
 - [x] Phase 3 — benchmark harness (`bench/`): latency + peak-memory sweep vs FlashAttention-2/SDPA, plots with crossover annotation; plumbing CPU-tested, real numbers pending RunPod
 - [x] Phase 4 — training harness (`train/`): matched 3-way {full, gated, nsa} on enwik8. **Validated on A100** — NSA reaches 2.164 bpc vs full's 2.163 (quality parity); recompute backward makes training ~115x slower (motivates Phase 2b)
-- [ ] Phase 5 — packaging + write-up (blog post from NOTES.md + figures/)
+- [x] Phase 5 — packaging + write-up ([WRITEUP.md](WRITEUP.md), figures, installable package)
 
 ## Validated results (A100 80GB)
 
