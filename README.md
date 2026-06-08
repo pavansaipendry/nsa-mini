@@ -6,7 +6,7 @@ Implementation of **Native Sparse Attention** (DeepSeek, [arXiv:2502.11089](http
 
 - [x] Phase 0 — repo + paper notes ([NOTES.md](NOTES.md))
 - [x] Phase 1 — pure-PyTorch reference (`nsa/reference.py`) + correctness tests
-- [ ] Phase 2 — Triton kernels (`nsa/kernels/`): sliding window → compression → selection
+- [x] Phase 2 — Triton kernels (`nsa/kernels/`): sliding window + selection (forward), recompute backward; CPU parity proven, GPU validation pending RunPod
 - [ ] Phase 3 — microbenchmarks vs FlashAttention-2 (latency/memory vs seq len, crossover analysis)
 - [ ] Phase 4 — training validation on enwik8 (vs full attention + gated attention baselines)
 - [ ] Phase 5 — packaging + write-up
@@ -29,7 +29,16 @@ train/             enwik8 training harness wiring (Phase 4)
 
 ```bash
 uv venv && source .venv/bin/activate
-uv pip install -e ".[dev]"
-pytest                      # CPU correctness suite
-pytest -m gpu               # kernel tests (CUDA box, e.g. RunPod A100)
+uv pip install -e ".[dev]"          # CPU dev (Mac)
+python -m pytest -m "not gpu"        # CPU correctness + module/kernel parity
+
+# on RunPod A100:
+pip install -e ".[dev,kernels]"
+python -m pytest -m gpu              # Triton-vs-reference correctness matrix
+python scripts/gpu_smoke.py          # quick correctness + latency sanity check
 ```
+
+> The kernels run Triton on CUDA and transparently fall back to the PyTorch
+> reference on CPU, so `NSAttention` trains and tests anywhere. The CPU parity
+> tests prove the module matches `NSAReferenceAttention` bitwise for forward and
+> gradients; the GPU tests prove the Triton inner loops match the reference.

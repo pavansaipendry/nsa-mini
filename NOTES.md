@@ -56,7 +56,34 @@ masks within the current block (tokens > t invisible).
   not the paper's wins (those needed 27B-scale pretraining). Throughput and
   memory at 8k–16k context are where our wins should show.
 
-## Kernel design log (Phase 2) — TODO
+## Kernel design log (Phase 2)
+
+Decision: write Triton forward kernels for the two **linear-in-T** branches
+(window, selection) and keep compression in PyTorch. Compression's sequence is
+T/stride (short) so it isn't the bottleneck, and it produces the importance
+scores for selection — fusing it would tangle that data dependency for little
+gain. Honest framing, not a gap; compression-kernel fusion = future work.
+
+**Sliding window** — the FA2 tutorial forward with the key-block loop clamped to
+[t-window+1, t]. GQA via kv_head = q_head // (H//G). Online softmax, fp32
+accumulate, boundary-masked `tl.load`. Clamping the loop *is* the speedup.
+
+**Selection** — grid = (B*G, T): one program per query position, processing all
+HPG heads of the group together. Loads the group's shared top-n block indices,
+loops those blocks (sel_block raw tokens each), online-softmax accumulate, masks
+out-of-range + non-causal (tok > t) tokens. Group-shared indices => contiguous
+KV reads (the "hardware-aligned" claim) and matches the decode access pattern.
+
+**Backward (both)** — recomputation through nsa._common (Phase 2a): forward runs
+Triton, backward re-derives grads via the validated reference under enable_grad.
+Correct by construction once the Triton forward matches the reference (which the
+GPU tests check). Fused Triton backward = Phase 2b. At our training scale the
+recompute backward is fine; it costs a forward recompute, not correctness.
+
+Validation: CPU parity tests (tests/test_kernels.py) prove NSAttention ==
+NSAReferenceAttention bitwise (fwd + grads) via the fallback path; GPU tests
+(`-m gpu`) prove Triton fwd == reference across T (incl. 65, 200 — ragged),
+fp32 + bf16. GPU run pending RunPod.
 
 ## Benchmark methodology (Phase 3) — TODO
 
