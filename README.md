@@ -8,8 +8,24 @@ Implementation of **Native Sparse Attention** (DeepSeek, [arXiv:2502.11089](http
 - [x] Phase 1 — pure-PyTorch reference (`nsa/reference.py`) + correctness tests
 - [x] Phase 2 — Triton kernels (`nsa/kernels/`): sliding window + selection (forward), recompute backward; CPU parity proven, GPU validation pending RunPod
 - [x] Phase 3 — benchmark harness (`bench/`): latency + peak-memory sweep vs FlashAttention-2/SDPA, plots with crossover annotation; plumbing CPU-tested, real numbers pending RunPod
-- [x] Phase 4 — training harness (`train/`): matched 3-way {full, gated, nsa} on enwik8 with bpc/throughput/memory + comparison table; pipeline CPU-tested on synthetic data, real runs pending RunPod
-- [ ] Phase 5 — packaging + write-up
+- [x] Phase 4 — training harness (`train/`): matched 3-way {full, gated, nsa} on enwik8. **Validated on A100** — NSA reaches 2.164 bpc vs full's 2.163 (quality parity); recompute backward makes training ~115x slower (motivates Phase 2b)
+- [ ] Phase 5 — packaging + write-up (blog post from NOTES.md + figures/)
+
+## Validated results (A100 80GB)
+
+**Kernels (forward, bf16, vs FlashAttention-2 backend):**
+| seq len | full attn | NSA window kernel | NSA selection kernel |
+|--------:|----------:|------------------:|---------------------:|
+|   8192  |  0.63 ms  |    0.20 ms        |     1.34 ms          |
+|  65536  | 28.5 ms   |  **1.30 ms (22x)**|    10.1 ms (linear)  |
+
+**Training (enwik8, 2000 iters, matched):** full 2.1627 bpc · gated 2.1633 · nsa **2.1640** (+0.06%, parity).
+
+Honest scope: the per-branch kernels are fast and correct; the full module is
+still bottlenecked by the un-kerneled PyTorch compression branch (forward) and
+the recompute backward (training). Next: a compression Triton kernel + a fused
+selection backward. See [NOTES.md](NOTES.md) for the full results and the five
+bugs found on first hardware run.
 
 ## What NSA is (one paragraph)
 

@@ -1,0 +1,41 @@
+Downloading enwik8 (~36MB) from http://mattmahoney.net/dc/enwik8.zip
+Extracting enwik8 ...
+device=cuda attn=full params=9.74M block_size=512 dataset=enwik8
+[full] iter     0 | train 5.6753 (8.1878 bpc) | val 5.6718 (8.1827 bpc) | 0.0k tok/s | 185MB  * best
+[full] iter   200 | train 2.6013 (3.7529 bpc) | val 2.5928 (3.7406 bpc) | 506.3k tok/s | 958MB  * best
+[full] iter   400 | train 2.4747 (3.5702 bpc) | val 2.4757 (3.5717 bpc) | 569.9k tok/s | 958MB  * best
+[full] iter   600 | train 2.2913 (3.3057 bpc) | val 2.2948 (3.3108 bpc) | 583.6k tok/s | 958MB  * best
+[full] iter   800 | train 2.0968 (3.0250 bpc) | val 2.0715 (2.9885 bpc) | 581.7k tok/s | 958MB  * best
+[full] iter  1000 | train 1.9446 (2.8055 bpc) | val 1.9419 (2.8016 bpc) | 582.4k tok/s | 958MB  * best
+[full] iter  1200 | train 1.8101 (2.6114 bpc) | val 1.8201 (2.6258 bpc) | 585.6k tok/s | 958MB  * best
+[full] iter  1400 | train 1.7191 (2.4802 bpc) | val 1.7244 (2.4878 bpc) | 587.4k tok/s | 958MB  * best
+[full] iter  1600 | train 1.6424 (2.3695 bpc) | val 1.6481 (2.3777 bpc) | 587.4k tok/s | 958MB  * best
+[full] iter  1800 | train 1.5700 (2.2650 bpc) | val 1.5792 (2.2783 bpc) | 589.5k tok/s | 958MB  * best
+[full] iter  2000 | train 1.4879 (2.1466 bpc) | val 1.4991 (2.1627 bpc) | 589.9k tok/s | 958MB  * best
+[full] done. best val 2.1627 bpc @ 2000 -> train/out/full/model.pt
+device=cuda attn=gated params=10.62M block_size=512 dataset=enwik8
+[gated] iter     0 | train 5.5466 (8.0021 bpc) | val 5.5476 (8.0035 bpc) | 0.0k tok/s | 189MB  * best
+[gated] iter   200 | train 2.5872 (3.7325 bpc) | val 2.5991 (3.7497 bpc) | 490.4k tok/s | 1080MB  * best
+[gated] iter   400 | train 2.4733 (3.5682 bpc) | val 2.4646 (3.5557 bpc) | 525.9k tok/s | 1080MB  * best
+[gated] iter   600 | train 2.2853 (3.2970 bpc) | val 2.2737 (3.2803 bpc) | 525.5k tok/s | 1080MB  * best
+[gated] iter   800 | train 2.0745 (2.9929 bpc) | val 2.1016 (3.0320 bpc) | 531.4k tok/s | 1080MB  * best
+[gated] iter  1000 | train 1.9005 (2.7418 bpc) | val 1.9374 (2.7950 bpc) | 531.3k tok/s | 1080MB  * best
+[gated] iter  1200 | train 1.7998 (2.5965 bpc) | val 1.8154 (2.6190 bpc) | 531.7k tok/s | 1080MB  * best
+[gated] iter  1400 | train 1.7139 (2.4726 bpc) | val 1.7230 (2.4858 bpc) | 530.7k tok/s | 1080MB  * best
+[gated] iter  1600 | train 1.6405 (2.3667 bpc) | val 1.6310 (2.3531 bpc) | 529.9k tok/s | 1080MB  * best
+[gated] iter  1800 | train 1.5647 (2.2573 bpc) | val 1.5757 (2.2732 bpc) | 536.3k tok/s | 1080MB  * best
+[gated] iter  2000 | train 1.4743 (2.1270 bpc) | val 1.4995 (2.1633 bpc) | 532.4k tok/s | 1080MB  * best
+[gated] done. best val 2.1633 bpc @ 2000 -> train/out/gated/model.pt
+device=cuda attn=nsa params=11.35M block_size=512 dataset=enwik8
+[nsa] iter     0 | train 5.5240 (7.9694 bpc) | val 5.5260 (7.9724 bpc) | 0.0k tok/s | 192MB  * best
+[nsa] iter   200 | train 2.6102 (3.7657 bpc) | val 2.6156 (3.7735 bpc) | 4.3k tok/s | 2764MB  * best
+[nsa] iter   400 | train 2.4498 (3.5343 bpc) | val 2.4678 (3.5602 bpc) | 4.4k tok/s | 2764MB  * best
+[nsa] iter   600 | train 2.2207 (3.2038 bpc) | val 2.2292 (3.2161 bpc) | 4.5k tok/s | 2764MB  * best
+[nsa] iter   800 | train 2.0136 (2.9051 bpc) | val 2.0269 (2.9242 bpc) | 4.7k tok/s | 2764MB  * best
+[nsa] iter  1000 | train 1.8747 (2.7046 bpc) | val 1.8811 (2.7138 bpc) | 4.8k tok/s | 2764MB  * best
+[nsa] iter  1200 | train 1.7654 (2.5470 bpc) | val 1.7720 (2.5565 bpc) | 4.9k tok/s | 2764MB  * best
+[nsa] iter  1400 | train 1.6950 (2.4453 bpc) | val 1.6914 (2.4402 bpc) | 5.0k tok/s | 2764MB  * best
+[nsa] iter  1600 | train 1.6276 (2.3481 bpc) | val 1.6198 (2.3369 bpc) | 5.0k tok/s | 2764MB  * best
+[nsa] iter  1800 | train 1.5108 (2.1796 bpc) | val 1.5296 (2.2067 bpc) | 5.1k tok/s | 2764MB  * best
+[nsa] iter  2000 | train 1.4835 (2.1403 bpc) | val 1.5000 (2.1640 bpc) | 5.1k tok/s | 2764MB  * best
+[nsa] done. best val 2.1640 bpc @ 2000 -> train/out/nsa/model.pt
